@@ -32,14 +32,50 @@ int vm_map(uint64_t va, uint64_t pa, uint64_t flags)
 {
     /* TODO: enter the mapping of the page of va to pa into the page
      * tables, as the contract of vm_map in mcpu.h requires. */
-    (void)va; (void)pa; (void)flags;
-    todo("vm_map");
+    uint64_t entry = 0;
+    uint64_t table = mmu_cr3();
+    unsigned idx = 0;
+    for (int i = 0; i < 3; i++) {
+        idx = pt_index(va, (3 - i));
+        entry = pte_read(table, idx);
+        if (!(entry & PTE_P)) {
+            if ((entry = alloc_phys_page()) == 0) {
+                return -1;
+            } else {
+                pte_write(table, idx, (entry = entry | PTE_P | PTE_W | PTE_U));
+            }
+        }
+        table = pte_addr(entry);
+    }
+    /* Process the PT */
+    idx = pt_index(va, 0);
+    entry = ((pa & (~((1ull << 12) - 1ull)) & ((1ull << 52) - 1)) | flags | PTE_P);
+    pte_write(table, idx, entry);
+    return 0;
 }
 
 int vm_map_huge(uint64_t va, uint64_t pa, uint64_t flags)
 {
     /* TODO (part 3): enter the mapping of the huge page at va to pa into
      * the page tables, as the contract of vm_map_huge in mcpu.h requires. */
-    (void)va; (void)pa; (void)flags;
-    todo("vm_map_huge");
+    uint64_t entry = 0;
+    uint64_t table = mmu_cr3();
+    unsigned idx = 0;
+    for (int lvl = 3; lvl > 1; lvl--) {
+        idx = pt_index(va, lvl);
+        entry = pte_read(table, idx);
+        if (!(entry & PTE_P)) {
+            if ((entry = alloc_phys_page()) == 0) {
+                return -1;
+            } else {
+                pte_write(table, idx, (entry = entry | PTE_P | PTE_W | PTE_U));
+            }
+        }
+        table = pte_addr(entry);
+    }
+    /* Process the PT */
+    idx = pt_index(va, 1);
+    entry = ((pa & (~((1ull << 21) - 1ull)) & ((1ull << 52) - 1)) | flags | PTE_P | PTE_PS);
+    pte_write(table, idx, entry);
+    return 0;
 }

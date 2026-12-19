@@ -277,7 +277,7 @@ static cache_line *cache_lookup(unsigned set_index, uint64_t tag)
     cache_line *set_line = cache_lines + set_index * cache_way_count;
     // Check whether legal
     for (unsigned way = 0; way < cache_way_count; way++) {
-        if (tag == (set_line + way)->tag)
+        if (tag == (set_line + way)->tag && (set_line + way)->valid)
             return (set_line + way);   // Find it!
     }
     // No legal object.
